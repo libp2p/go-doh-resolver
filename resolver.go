@@ -5,6 +5,7 @@ import (
 	"errors"
 	"math"
 	"net"
+	neturl "net/url"
 	"strings"
 	"sync"
 	"time"
@@ -53,15 +54,24 @@ func WithCacheDisabled() Option {
 }
 
 func NewResolver(url string, opts ...Option) (*Resolver, error) {
-	if strings.HasPrefix(url, "http:") &&
-		!strings.HasPrefix(url, "http://localhost") &&
-		!strings.HasPrefix(url, "http://127.0.0.1") &&
-		!strings.HasPrefix(url, "http://[::1]") {
-		return nil, errors.New("insecure URL: non-local DoH resolvers must use HTTPS")
+	if !strings.Contains(url, "://") {
+		url = "https://" + url
 	}
 
-	if !strings.HasPrefix(url, "http:") && !strings.HasPrefix(url, "https:") {
-		url = "https://" + url
+	parsed, err := neturl.Parse(url)
+	if err != nil {
+		return nil, err
+	}
+
+	switch strings.ToLower(parsed.Scheme) {
+	case "https":
+	case "http":
+		host := strings.ToLower(parsed.Hostname())
+		if host != "localhost" && host != "127.0.0.1" && host != "::1" {
+			return nil, errors.New("insecure URL: non-local DoH resolvers must use HTTPS")
+		}
+	default:
+		return nil, errors.New("insecure URL: non-local DoH resolvers must use HTTPS")
 	}
 
 	r := &Resolver{

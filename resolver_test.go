@@ -421,3 +421,34 @@ func sameTXT(a, b []string) bool {
 
 	return true
 }
+
+func TestNewResolverURLValidation(t *testing.T) {
+	invalid := []string{
+		"http://example.com/dns-query",
+		"http://localhost.evil.com/dns-query",
+		"http://127.0.0.1.evil.com/dns-query",
+		"http://localhost@evil.com/dns-query",
+		"HTTP://example.com/dns-query",
+	}
+	for _, u := range invalid {
+		if _, err := NewResolver(u); err == nil {
+			t.Errorf("NewResolver(%q) succeeded, expected error for non-local HTTP URL", u)
+		}
+	}
+
+	valid := []string{
+		"https://cloudflare-dns.com/dns-query",
+		"cloudflare-dns.com/dns-query",
+		"http://localhost/dns-query",
+		"http://localhost:8080/dns-query",
+		"http://127.0.0.1/dns-query",
+		"http://127.0.0.1:8080/dns-query",
+		"http://[::1]/dns-query",
+		"http://[::1]:8080/dns-query",
+	}
+	for _, u := range valid {
+		if _, err := NewResolver(u); err != nil {
+			t.Errorf("NewResolver(%q) failed unexpectedly: %v", u, err)
+		}
+	}
+}
